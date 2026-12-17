@@ -11,7 +11,6 @@ import (
 	"net/mail"
 	"net/smtp"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -91,13 +90,3 @@ func sendEmail(host, owner, message string) error {
 	return smtp.SendMail(addr, auth, fromAddress.Address, []string{owner}, []byte(body))
 }
 
-func Configured() bool {
-	return os.Getenv("DISCORD_WEBHOOK_URL") != "" || (os.Getenv("SMTP_HOST") != "" && os.Getenv("OWNER_EMAIL") != "" && os.Getenv("SMTP_FROM") != "")
-}
-
-func Port(value string) string {
-	if value == "" {
-		return strconv.Itoa(587)
-	}
-	return value
-}

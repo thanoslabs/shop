@@ -154,6 +154,7 @@ func (s *Site) admin(w http.ResponseWriter, r *http.Request) {
 			data.Edit, data.Editing = product, true
 		}
 	}
+	if !data.Editing { data.Edit.AcceptOffers = true }
 	s.render(w, "admin.html", data)
 }
 
