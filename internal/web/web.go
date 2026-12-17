@@ -205,7 +205,7 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	price, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("desired_price")), 64)
-	if err != nil || price < 0 || price > 100000000 {
+	if err != nil || price <= 0 || price > 100000000 {
 		http.Error(w, "Enter a valid desired price.", http.StatusBadRequest)
 		return
 	}

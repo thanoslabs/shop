@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -72,9 +71,6 @@ func (s *Store) Snapshot() Catalog {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	out := Catalog{Settings: s.data.Settings, Products: append([]Product(nil), s.data.Products...)}
-	sort.Slice(out.Products, func(i, j int) bool {
-		return strings.ToLower(out.Products[i].Name) < strings.ToLower(out.Products[j].Name)
-	})
 	return out
 }
 
