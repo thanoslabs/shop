@@ -51,6 +51,7 @@ venv/
 .env
 
 # Go
+/data/
 *.exe
 *.exe~
 *.dll

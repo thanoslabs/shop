@@ -1,83 +1,46 @@
-# template
+# Wishlist Shop
 
-[![CI](https://github.com/thanoslabs/template-repo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thanoslabs/template-repo/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/thanoslabs/template-repo?sort=semver&display_name=tag)](https://github.com/thanoslabs/template-repo/releases/latest)
-[![Docs](https://github.com/thanoslabs/template-repo/actions/workflows/docs.yaml/badge.svg?branch=main)](https://thanoslabs.github.io/template-repo/)
-[![Docs site](https://img.shields.io/badge/docs-GitHub%20Pages-blue?logo=github)](https://thanoslabs.github.io/template-repo/)
-[![Renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovatebot)](https://github.com/thanoslabs/template-repo/pulls?q=is%3Apr+author%3Aapp%2Frenovate)
-[![SemVer](https://img.shields.io/badge/semver-2.0.0-blue)](https://semver.org/)
-[![License: MIT](https://img.shields.io/github/license/thanoslabs/template-repo)](LICENSE)
+A self-hosted, single-owner wishlist storefront with a light-blue internet-clubhouse feel. Visitors can browse your catalog, add items to a cart, suggest what they would pay, and send you an inquiry. There is no payment processing.
 
-Template repository for `thanoslabs` projects.
+## Features
 
-## What's Included
+- Product search and category filters, desired prices, and optional banners
+- Owner editing area for products, images, store copy, and categories
+- Cart with a proposed price for each item
+- Offer delivery through Discord, email, or both
+- Optional visitor password gate and separate owner password
+- Persistent JSON catalog and uploaded images
+- Retro desktop windows, hand-drawn details, and small interactions
+- Optional GLB/glTF viewer with a 2D image fallback
 
-- **Renovate** — automated dependency updates for Docker, Go modules, and GitHub Actions
-- **Releases** — automatic SemVer bumps on merge to `main` via PR labels (`major`/`minor`/`patch`, default `patch`), plus manual dispatch for explicit versions
-- **Branch protection** — `main` requires PRs and review
-- **CODEOWNERS** — `@thanoslabs/reviewers` auto-requested for review
-- **MIT License**
-- **.gitignore** — common exclusions for OS, IDE, build outputs, and secrets
-- **.tool-versions** — single source of truth for language/tool versions (asdf/mise compatible)
-- **Docs** — markdown in `docs/` built into a static site with [nebula-md](https://github.com/thanoslabs/nebula-md) and deployed to GitHub Pages (public repos only)
+## Run with Docker Compose
 
-## Using This Template
+1. Copy `.env.example` to `.env`.
+2. Set `ADMIN_PASSWORD` and a long random `SESSION_SECRET`.
+3. Configure at least one notification destination before accepting offers: Discord webhook or SMTP plus `OWNER_EMAIL`.
+4. Start the app with `docker compose up --build`.
+5. Open `http://localhost:8080` and visit `/admin` to add products.
 
-1. Click **Use this template** to create a new repository
-2. Pin your project's language and tool versions in `.tool-versions`
-3. Update `renovate.json` to configure managers and schedules for your project
-4. Enable the new repo in the Renovate GitHub App if using hosted Renovate
-5. Fill in the artifact build/publish TODO stub in `.github/workflows/release.yaml`
-6. For public repos, set **Settings → Pages → Source** to **GitHub Actions** so the docs site can deploy
-7. Replace `thanoslabs/template-repo` in the README badges with your repo's `owner/name` (and drop the docs site badge for private repos)
+Persistent catalog data and uploaded images live in the `shop-data` volume.
 
-## Renovate
+## Kubernetes
 
-Dependency updates are managed via Renovate. Configuration is in `renovate.json` and `.github/renovate-config.js`.
+Create a Kubernetes Secret named `shop-secrets` with your environment settings, then apply `deploy/kubernetes.yaml`. The example uses one replica and a persistent volume claim. Configure an Ingress or Gateway in your cluster to expose the Service.
 
-Enabled managers:
-- `asdf` (keeps `.tool-versions` up to date)
-- `docker-compose`
-- `github-actions`
-- `gomod`
+Back up the mounted `/data` directory and keep secrets and backups private.
 
-Add or remove managers as needed for your project.
+## Configuration and 3D models
 
-## Releases
+See [configuration](docs/configuration.md) for environment variables and notification setup. See [optional 3D viewing](docs/3d-viewing.md) for accepted model formats and the 2D fallback. See [the roadmap](docs/roadmap.md) for product scope.
 
-Releases follow [SemVer](https://semver.org/) with bare `X.Y.Z` tags (no `v` prefix).
+## Local development
 
-- **Automatic**: merging a PR to `main` cuts a release based on its `major`, `minor`, or `patch` label; no label means a `patch` bump.
-- **Manual**: run the **Release** workflow with an explicit `X.Y.Z` version to cut a specific release.
+Install the pinned tools in `.tool-versions`, then run:
 
-Automation lives in `.github/workflows/release.yaml` (versioning, tag, GitHub release). Building and publishing artifacts (images, binaries) is project-specific — fill in the TODO stub in the workflow.
-
-## Docs
-
-Project documentation lives in `docs/` as Obsidian-flavoured markdown (frontmatter, `[[wikilinks]]`, callouts). On every push to `main` that touches `docs/`, `.github/workflows/docs.yaml` calls the reusable [nebula-md](https://github.com/thanoslabs/nebula-md) workflow to build a static site and deploy it to GitHub Pages.
-
-- **Public repos**: the site is built and deployed to GitHub Pages.
-- **Private repos**: the workflow is skipped — nothing is published.
-
-You can also trigger it manually via **Actions → Docs → Run workflow**.
-
-## Files
-
+```sh
+go run ./cmd/shop
 ```
-.
-├── .github/
-│   ├── CODEOWNERS           # Auto-request review from @thanoslabs/reviewers
-│   ├── renovate-config.js   # Renovate platform config
-│   └── workflows/
-│       ├── docs.yaml        # Build docs/ with nebula-md, deploy to GitHub Pages (public repos)
-│       ├── release.yaml     # Label-driven SemVer release workflow
-│       └── renovate.yaml    # Renovate GitHub Action workflow
-├── docs/                   # Project documentation (markdown → nebula-md site)
-├── .gitignore
-├── .tool-versions          # Pinned language/tool versions (asdf/mise)
-├── CONTRIBUTING.md
-├── LICENSE
-├── README.md
-├── renovate.json           # Renovate settings
-└── SECURITY.md
-```
+
+## License
+
+MIT
