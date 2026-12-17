@@ -38,7 +38,8 @@ type Site struct {
 }
 
 func New(store *catalog.Store, config Config) http.Handler {
-	tmpl := template.Must(template.ParseFS(staticFiles, "static/*.html"))
+	funcs := template.FuncMap{"price": price, "priceInput": func(cents int64) string { return fmt.Sprintf("%.2f", float64(cents)/100) }}
+	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(staticFiles, "static/*.html"))
 	s := &Site{store: store, config: config, templates: tmpl}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +55,8 @@ func New(store *catalog.Store, config Config) http.Handler {
 	mux.HandleFunc("POST /admin/products", s.saveProduct)
 	mux.HandleFunc("POST /admin/products/delete", s.deleteProduct)
 	mux.HandleFunc("POST /admin/settings", s.saveSettings)
+	mux.HandleFunc("POST /api/offers", s.submitOffer)
+	mux.HandleFunc("GET /uploads/", s.uploadedFile)
 	return securityHeaders(mux)
 }
 
