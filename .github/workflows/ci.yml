@@ -6,6 +6,9 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -13,23 +16,63 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Check for sensitive files
+      - name: Check for tracked secrets
+        shell: bash
         run: |
-          # Fail if .env, secrets, or private keys are committed
-          if git grep -l "\.env\|PRIVATE_KEY\|AWS_SECRET" --cached 2>/dev/null; then
-            echo "Error: sensitive files committed"
+          if git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.(local|development|production)$|(^|/)(id_rsa|id_ed25519|.*\.(pem|key))$'; then
+            echo "Error: a local environment or private-key file is tracked."
             exit 1
           fi
 
       - name: Validate YAML files
+        shell: bash
         run: |
-          for f in $(find . -name "*.yaml" -o -name "*.yml" 2>/dev/null | grep -v node_modules); do
-            python3 -c "import yaml, sys; yaml.safe_load(open('$f'))" 2>/dev/null || echo "Invalid YAML: $f"
-          done
+          mapfile -t yaml_files < <(find . -type f \( -name '*.yaml' -o -name '*.yml' \) -not -path './.git/*')
+          ruby -e 'require "yaml"; ARGV.each { |file| YAML.load_file(file, aliases: true) }' "${yaml_files[@]}"
 
-      # Add project-specific validation steps below, e.g.:
-      # - name: Run tests
-      #   run: go test ./...
-      #
-      # - name: Build Docker image
-      #   run: docker build .
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: .tool-versions
+          cache: true
+
+      - name: Check gofmt
+        shell: bash
+        run: |
+          mapfile -t go_files < <(find . -type f -name '*.go' -not -path './vendor/*')
+          unformatted="$(gofmt -l "${go_files[@]}")"
+          if [[ -n "$unformatted" ]]; then
+            echo "Run gofmt on:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Build Go application
+        run: go build -trimpath ./...
+
+      - name: Build container image
+        run: docker build --tag wishlist-shop:ci .
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        env:
+          CR_PAT: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$CR_PAT" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+
+      - name: Build and push image
+        env:
+          IMAGE: ghcr.io/thanoslabs/shop
+          SHA: ${{ github.sha }}
+        run: |
+          docker build --tag "$IMAGE:latest" --tag "$IMAGE:$SHA" .
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:$SHA"

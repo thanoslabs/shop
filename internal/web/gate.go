@@ -34,7 +34,10 @@ func (s *Site) storeGate(next http.Handler) http.Handler {
 }
 
 func (s *Site) unlockPage(w http.ResponseWriter, r *http.Request) {
-	data := struct{ Next string; Error bool }{Next: safeNext(r.URL.Query().Get("next")), Error: r.URL.Query().Get("error") == "1"}
+	data := struct {
+		Next  string
+		Error bool
+	}{Next: safeNext(r.URL.Query().Get("next")), Error: r.URL.Query().Get("error") == "1"}
 	s.render(w, "unlock.html", data)
 }
 
@@ -61,20 +64,33 @@ func (s *Site) unlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func safeNext(value string) string {
-	if strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") { return value }
+	if strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") {
+		return value
+	}
 	return "/"
 }
 
 func allowAuth(r *http.Request) bool {
 	host := r.RemoteAddr
-	if parsed, _, err := net.SplitHostPort(r.RemoteAddr); err == nil { host = parsed }
+	if parsed, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		host = parsed
+	}
 	now := time.Now()
 	authMu.Lock()
 	defer authMu.Unlock()
-	for key, window := range authWindows { if now.Sub(window.start) > time.Minute { delete(authWindows, key) } }
+	for key, window := range authWindows {
+		if now.Sub(window.start) > time.Minute {
+			delete(authWindows, key)
+		}
+	}
 	window, ok := authWindows[host]
-	if !ok || now.Sub(window.start) >= time.Minute { window = rateWindow{start: now} }
-	if window.count >= 8 { authWindows[host] = window; return false }
+	if !ok || now.Sub(window.start) >= time.Minute {
+		window = rateWindow{start: now}
+	}
+	if window.count >= 8 {
+		authWindows[host] = window
+		return false
+	}
 	window.count++
 	authWindows[host] = window
 	return true

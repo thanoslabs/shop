@@ -17,9 +17,9 @@ import (
 )
 
 type offerItem struct {
-	ProductID           string `json:"product_id"`
-	Quantity            int    `json:"quantity"`
-	ProposedPriceCents  int64  `json:"proposed_price_cents"`
+	ProductID          string `json:"product_id"`
+	Quantity           int    `json:"quantity"`
+	ProposedPriceCents int64  `json:"proposed_price_cents"`
 }
 
 type offerSubmission struct {
@@ -31,7 +31,12 @@ type offerSubmission struct {
 }
 
 var submitMu sync.Mutex
-type rateWindow struct { start time.Time; count int }
+
+type rateWindow struct {
+	start time.Time
+	count int
+}
+
 var submitWindows = map[string]rateWindow{}
 
 func (s *Site) submitOffer(w http.ResponseWriter, r *http.Request) {
@@ -131,10 +136,14 @@ func allowSubmit(r *http.Request) bool {
 		}
 	}
 	window, ok := submitWindows[host]
-	if !ok || now.Sub(window.start) >= time.Minute { window = rateWindow{start: now} }
-	if window.count >= 5 { submitWindows[host] = window; return false }
+	if !ok || now.Sub(window.start) >= time.Minute {
+		window = rateWindow{start: now}
+	}
+	if window.count >= 5 {
+		submitWindows[host] = window
+		return false
+	}
 	window.count++
 	submitWindows[host] = window
 	return true
 }
-

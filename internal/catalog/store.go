@@ -10,15 +10,15 @@ import (
 )
 
 type Product struct {
-	ID               string    "json:\"id\""
-	Name             string    "json:\"name\""
-	Category         string    "json:\"category\""
-	Description      string    "json:\"description\""
-	ImageURL         string    "json:\"image_url\""
-	DesiredPriceCents int64    "json:\"desired_price_cents\""
-	AcceptOffers     bool      "json:\"accept_offers\""
-	ModelURL         string    "json:\"model_url,omitempty\""
-	CreatedAt        time.Time "json:\"created_at\""
+	ID                string    "json:\"id\""
+	Name              string    "json:\"name\""
+	Category          string    "json:\"category\""
+	Description       string    "json:\"description\""
+	ImageURL          string    "json:\"image_url\""
+	DesiredPriceCents int64     "json:\"desired_price_cents\""
+	AcceptOffers      bool      "json:\"accept_offers\""
+	ModelURL          string    "json:\"model_url,omitempty\""
+	CreatedAt         time.Time "json:\"created_at\""
 }
 
 type Settings struct {
