@@ -1,0 +1,17 @@
+services:
+  shop:
+    build: .
+    image: ghcr.io/thanoslabs/shop:latest
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+    volumes:
+      - shop-data:/data
+    restart: unless-stopped
+
+volumes:
+  shop-data:
