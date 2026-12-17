@@ -23,6 +23,9 @@ spec:
       labels:
         app: shop
     spec:
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: shop
           image: ghcr.io/thanoslabs/shop:latest
