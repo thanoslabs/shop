@@ -43,7 +43,7 @@ type Store struct {
 
 func Open(path string) (*Store, error) {
 	s := &Store{path: path, data: Catalog{
-		Settings: Settings{Name: "My Wishlist", Tagline: "My little internet clubhouse", Currency: "USD"},
+		Settings: Settings{},
 		Products: []Product{},
 	}}
 	raw, err := os.ReadFile(path)

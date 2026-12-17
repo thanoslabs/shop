@@ -45,11 +45,19 @@
       list.append(row);
     });
   };
+  document.querySelectorAll(".window-toggle").forEach(button => button.addEventListener("click", () => {
+    const win = button.closest(".window");
+    const minimized = win.classList.toggle("is-minimized");
+    Array.from(win.children).forEach(child => { if (child !== button.parentElement) child.hidden = minimized; });
+    button.textContent = minimized ? "+" : "−";
+    button.setAttribute("aria-label", minimized ? "Restore window" : "Minimize window");
+  }));
   document.querySelectorAll("[data-add-to-cart]").forEach(button => button.addEventListener("click", () => {
     const existing = cart.find(item => item.id === button.dataset.id);
     if (existing) existing.quantity = Math.min(50, existing.quantity + 1);
     else cart.push({ id: button.dataset.id, name: button.dataset.name, price: Number(button.dataset.price), offer: Number(button.dataset.price), quantity: 1 });
     save(); render();
+    const sparkle = document.createElement("span"); sparkle.className = "add-sparkle"; sparkle.textContent = "✦"; button.append(sparkle); setTimeout(() => sparkle.remove(), 800);
     cartWindow.scrollIntoView({ behavior: "smooth", block: "center" });
     button.textContent = "added! ♡";
     setTimeout(() => { button.textContent = "add a wish ♡"; }, 1200);

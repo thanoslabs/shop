@@ -57,7 +57,7 @@
         <div class="empty-window window"><div class="window-bar">✦ no wishes here yet</div><p>{{if .Query}}No wishes match that search. Try another name.{{else}}The wishlist is taking shape. Check back soon!{{end}}</p></div>
         {{end}}
         <section id="cart" class="window cart-window" data-currency="{{.Settings.Currency}}">
-          <div class="window-bar"><span>♡ cart</span><span class="window-controls" aria-hidden="true">_ □ ×</span></div>
+          <div class="window-bar"><span>♡ cart</span><button type="button" class="window-toggle" aria-label="Minimize window">−</button></div>
           <div id="cart-items" class="cart-items"><p>Your cart will appear here as you collect wishes.</p></div>
           <form id="checkout-form" class="checkout-form"><h2>send a little note</h2><label>Your name<input name="name" maxlength="100" required></label><label>Email or another way to reach you<input name="contact" maxlength="200" required></label><label>Note for the owner<textarea name="note" rows="3" maxlength="1000"></textarea></label><label class="honeypot" aria-hidden="true">Company<input name="company" tabindex="-1" autocomplete="off"></label><button class="offer-button" type="submit">send my offer ♡</button><p id="checkout-status" role="status"></p></form>
         </section>

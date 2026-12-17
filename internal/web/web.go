@@ -138,7 +138,11 @@ func (s *Site) admin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 		return
 	}
-	data := AdminData{Settings: s.store.Snapshot().Settings, Products: s.store.Snapshot().Products, Currency: s.config.Currency}
+	snapshot := s.store.Snapshot()
+	if snapshot.Settings.Name == "" { snapshot.Settings.Name = s.config.StoreName }
+	if snapshot.Settings.Tagline == "" { snapshot.Settings.Tagline = s.config.Tagline }
+	if snapshot.Settings.Currency == "" { snapshot.Settings.Currency = s.config.Currency }
+	data := AdminData{Settings: snapshot.Settings, Products: snapshot.Products, Currency: s.config.Currency}
 	if id := r.URL.Query().Get("edit"); id != "" {
 		if product, ok := s.store.Product(id); ok {
 			data.Edit, data.Editing = product, true
@@ -152,6 +156,8 @@ func (s *Site) adminLoginPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) adminLogin(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
+	if !allowAuth(r) { http.Error(w, "Too many attempts. Wait a minute and try again.", http.StatusTooManyRequests); return }
 	if s.config.AdminPass == "" {
 		http.Error(w, "Admin access is disabled until ADMIN_PASSWORD is configured.", http.StatusServiceUnavailable)
 		return
@@ -170,11 +176,13 @@ func (s *Site) adminLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) adminLogout(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
 	s.clearCookie(w, "shop_admin")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
 	if !s.adminAuthorized(r) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -241,6 +249,7 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) deleteProduct(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
 	if !s.adminAuthorized(r) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -257,6 +266,7 @@ func (s *Site) deleteProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) saveSettings(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
 	if !s.adminAuthorized(r) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -292,7 +302,7 @@ func (s *Site) setCookie(w http.ResponseWriter, r *http.Request, name, value str
 }
 
 func (s *Site) clearCookie(w http.ResponseWriter, name string) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 }
 
 func (s *Site) render(w http.ResponseWriter, name string, data any) {
