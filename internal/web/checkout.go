@@ -125,8 +125,8 @@ func allowSubmit(r *http.Request) bool {
 	now := time.Now()
 	submitMu.Lock()
 	defer submitMu.Unlock()
-	for key, start := range submitWindows {
-		if now.Sub(start) > time.Minute {
+	for key, window := range submitWindows {
+		if now.Sub(window.start) > time.Minute {
 			delete(submitWindows, key)
 		}
 	}

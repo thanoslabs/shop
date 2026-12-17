@@ -66,8 +66,9 @@
     };
     try {
       const response = await fetch("/api/offers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Could not send. Please try again.");
+      const body = await response.text();
+      let result = {}; try { result = JSON.parse(body); } catch {}
+      if (!response.ok) throw new Error(result.error || body || "Could not send. Please try again.");
       status.textContent = result.message || "Your offer has been sent. Thank you!";
       cart = []; save(); render(); form.reset();
     } catch (error) {

@@ -9,6 +9,9 @@ import (
 	"html/template"
 	"io/fs"
 	"log"
+	"io"
+	"os"
+	"path/filepath"
 	"net/http"
 	"net/url"
 	"sort"
@@ -39,6 +42,7 @@ type Site struct {
 }
 
 func New(store *catalog.Store, config Config) http.Handler {
+	if !validCurrency(config.Currency) { config.Currency = "USD" }
 	funcs := template.FuncMap{"price": price, "priceInput": func(cents int64) string { return fmt.Sprintf("%.2f", float64(cents)/100) }}
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(staticFiles, "static/*.html"))
 	s := &Site{store: store, config: config, templates: tmpl}
@@ -175,13 +179,13 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "Invalid form", http.StatusBadRequest)
+	if err := r.ParseMultipartForm(6 << 20); err != nil {
+		http.Error(w, "Invalid form or image is too large.", http.StatusBadRequest)
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
 	category := strings.TrimSpace(r.FormValue("category"))
-	if name == "" || category == "" {
+	if name == "" || len(name) > 100 || category == "" || len(category) > 80 || len(r.FormValue("description")) > 2000 {
 		http.Error(w, "Name and category are required.", http.StatusBadRequest)
 		return
 	}
@@ -198,6 +202,23 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if file, header, err := r.FormFile("image_file"); err == nil {
+		defer file.Close()
+		if header.Size > 5<<20 { http.Error(w, "Image must be 5 MB or smaller.", http.StatusBadRequest); return }
+		content, readErr := io.ReadAll(io.LimitReader(file, (5<<20)+1))
+		if readErr != nil || len(content) > 5<<20 { http.Error(w, "Could not read image.", http.StatusBadRequest); return }
+		imageType := http.DetectContentType(content)
+		extensions := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
+		extension, ok := extensions[imageType]
+		if !ok { http.Error(w, "Upload a JPEG, PNG, WebP, or GIF image.", http.StatusBadRequest); return }
+		idBytes := make([]byte, 12)
+		if _, err := rand.Read(idBytes); err != nil { http.Error(w, "Could not save image.", http.StatusInternalServerError); return }
+		fileName := hex.EncodeToString(idBytes) + extension
+		uploadDir := filepath.Join(s.config.DataDir, "uploads")
+		if err := os.MkdirAll(uploadDir, 0o750); err != nil { http.Error(w, "Could not save image.", http.StatusInternalServerError); return }
+		if err := os.WriteFile(filepath.Join(uploadDir, fileName), content, 0o640); err != nil { http.Error(w, "Could not save image.", http.StatusInternalServerError); return }
+		imageURL = "/uploads/" + fileName
+	} else if err != http.ErrMissingFile { http.Error(w, "Could not read image upload.", http.StatusBadRequest); return }
 	id := strings.TrimSpace(r.FormValue("id"))
 	if id == "" {
 		random := make([]byte, 8)
@@ -251,9 +272,8 @@ func (s *Site) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if settings.Name == "" {
 		settings.Name = s.config.StoreName
 	}
-	if settings.Currency == "" {
-		settings.Currency = s.config.Currency
-	}
+	if settings.Currency == "" { settings.Currency = s.config.Currency }
+	if !validCurrency(settings.Currency) { http.Error(w, "Currency must be a three-letter code such as USD.", http.StatusBadRequest); return }
 	if err := s.store.UpdateSettings(settings); err != nil {
 		http.Error(w, "Could not save settings.", http.StatusInternalServerError)
 		return
@@ -290,6 +310,12 @@ func securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		next.ServeHTTP(w, r)
 	})
+}
+
+func validCurrency(value string) bool {
+	if len(value) != 3 { return false }
+	for _, char := range value { if char < 65 || char > 90 { return false } }
+	return true
 }
 
 func price(cents int64, currency string) string {
