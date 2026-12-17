@@ -1,9 +1,7 @@
 package web
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -11,13 +9,10 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
-	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/thanoslabs/shop/internal/catalog"
 	"github.com/thanoslabs/shop/internal/notify"
 )
 
@@ -36,7 +31,8 @@ type offerSubmission struct {
 }
 
 var submitMu sync.Mutex
-var submitWindows = map[string]time.Time{}
+type rateWindow struct { start time.Time; count int }
+var submitWindows = map[string]rateWindow{}
 
 func (s *Site) submitOffer(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -134,20 +130,11 @@ func allowSubmit(r *http.Request) bool {
 			delete(submitWindows, key)
 		}
 	}
-	if start, ok := submitWindows[host]; ok && now.Sub(start) < time.Minute {
-		return false
-	}
-	submitWindows[host] = now
+	window, ok := submitWindows[host]
+	if !ok || now.Sub(window.start) >= time.Minute { window = rateWindow{start: now} }
+	if window.count >= 5 { submitWindows[host] = window; return false }
+	window.count++
+	submitWindows[host] = window
 	return true
 }
 
-func offerSummary(items []catalog.Product, currency string) string {
-	var out bytes.Buffer
-	for _, item := range items {
-		out.WriteString(strconv.FormatInt(item.DesiredPriceCents, 10))
-	}
-	return out.String()
-}
-
-var _ = errors.New
-var _ = os.Getenv

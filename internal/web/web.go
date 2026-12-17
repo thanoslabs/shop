@@ -27,6 +27,7 @@ type Config struct {
 	Tagline    string
 	Currency   string
 	AdminPass  string
+	StorePass  string
 	SessionKey []byte
 	DataDir    string
 }
@@ -42,6 +43,8 @@ func New(store *catalog.Store, config Config) http.Handler {
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(staticFiles, "static/*.html"))
 	s := &Site{store: store, config: config, templates: tmpl}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /unlock", s.unlockPage)
+	mux.HandleFunc("POST /unlock", s.unlock)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
@@ -57,7 +60,7 @@ func New(store *catalog.Store, config Config) http.Handler {
 	mux.HandleFunc("POST /admin/settings", s.saveSettings)
 	mux.HandleFunc("POST /api/offers", s.submitOffer)
 	mux.HandleFunc("GET /uploads/", s.uploadedFile)
-	return securityHeaders(mux)
+	return securityHeaders(s.storeGate(mux))
 }
 
 func staticSubtree() fs.FS {

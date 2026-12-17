@@ -36,6 +36,7 @@ func main() {
 		Tagline:     env("STORE_TAGLINE", "My little internet clubhouse"),
 		Currency:    env("CURRENCY", "USD"),
 		AdminPass:   os.Getenv("ADMIN_PASSWORD"),
+		StorePass:   os.Getenv("STORE_PASSWORD"),
 		SessionKey:  []byte(sessionSecret),
 		DataDir:     dataDir,
 	})
