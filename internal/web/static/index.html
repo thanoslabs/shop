@@ -11,7 +11,7 @@
     <header class="topbar window-title"><span class="star">✦</span> {{.Settings.Name}} — my internet clubhouse <a class="cart-link" href="#cart">♡ cart <b id="cart-count">0</b></a></header>
     <main class="layout">
       <aside class="window sidebar">
-        <div class="window-bar"><span>✦ my wishlist</span><span class="window-controls">_ □ ×</span></div>
+        <div class="window-bar"><span>✦ my wishlist</span><button type="button" class="window-toggle" aria-label="Minimize window">−</button></div>
         <nav aria-label="Categories">
           <a class="category-link {{if not .ActiveCategory}}selected{{end}}" href="/">⌂ all wishes</a>
           {{range .Categories}}<a class="category-link {{if eq . $.ActiveCategory}}selected{{end}}" href="/?category={{urlquery .}}">♡ {{.}}</a>{{end}}
@@ -39,7 +39,7 @@
         <div class="featured-grid">
           {{range .Products}}
           <article class="wish-card window">
-            <div class="window-bar"><span>♡ {{.Category}}</span><span class="window-controls">_ □ ×</span></div>
+            <div class="window-bar"><span>♡ {{.Category}}</span><button type="button" class="window-toggle" aria-label="Minimize window">−</button></div>
             <div class="image-wrap" {{if .ModelURL}}data-model-url="{{.ModelURL}}" data-poster="{{.ImageURL}}"{{end}}>
               {{if .ImageURL}}<img class="model-poster" src="{{.ImageURL}}" alt="{{.Name}}" loading="lazy">{{else}}<span class="placeholder">✿</span>{{end}}
               {{if .ModelURL}}<button class="model-button" type="button" data-open-model>view in 3D ✦</button>{{end}}
