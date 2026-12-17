@@ -83,5 +83,30 @@
       status.textContent = error.message || "Could not send. Please try again.";
     }
   });
+  document.querySelectorAll("[data-open-model]").forEach(button => button.addEventListener("click", async () => {
+    const stage = button.closest("[data-model-url]");
+    const poster = stage.querySelector(".model-poster");
+    button.disabled = true; button.textContent = "opening model…";
+    try {
+      if (!customElements.get("model-viewer")) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script"); script.type = "module";
+          script.src = document.body.dataset.modelViewerUrl;
+          script.onload = resolve; script.onerror = () => reject(new Error("viewer unavailable"));
+          document.head.append(script);
+        });
+      }
+      const viewer = document.createElement("model-viewer");
+      viewer.setAttribute("src", stage.dataset.modelUrl); viewer.setAttribute("camera-controls", "");
+      viewer.setAttribute("auto-rotate", ""); viewer.setAttribute("loading", "lazy");
+      if (stage.dataset.poster) viewer.setAttribute("poster", stage.dataset.poster);
+      viewer.setAttribute("aria-label", "Interactive 3D model");
+      viewer.addEventListener("error", () => { viewer.remove(); if (poster) poster.hidden = false; button.hidden = false; button.disabled = false; button.textContent = "3D model unavailable"; });
+      if (poster) poster.hidden = true;
+      stage.append(viewer); button.hidden = true;
+    } catch {
+      if (poster) poster.hidden = false; button.disabled = false; button.textContent = "3D view unavailable";
+    }
+  }));
   render();
 })();

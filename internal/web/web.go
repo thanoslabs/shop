@@ -33,6 +33,7 @@ type Config struct {
 	StorePass  string
 	SessionKey []byte
 	DataDir    string
+	ModelViewerURL string
 }
 
 type Site struct {
@@ -42,6 +43,7 @@ type Site struct {
 }
 
 func New(store *catalog.Store, config Config) http.Handler {
+	config.Currency = strings.ToUpper(config.Currency)
 	if !validCurrency(config.Currency) { config.Currency = "USD" }
 	funcs := template.FuncMap{"price": price, "priceInput": func(cents int64) string { return fmt.Sprintf("%.2f", float64(cents)/100) }}
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(staticFiles, "static/*.html"))
@@ -82,6 +84,8 @@ type HomeData struct {
 	Query          string
 	ActiveCategory string
 	HasProducts    bool
+	HasModels      bool
+	ModelViewerURL string
 }
 
 func (s *Site) home(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +124,9 @@ func (s *Site) home(w http.ResponseWriter, r *http.Request) {
 		categories = append(categories, value)
 	}
 	sort.Strings(categories)
-	data := HomeData{Settings: catalogData.Settings, Products: products, Categories: categories, Query: query, ActiveCategory: category, HasProducts: len(products) > 0}
+	hasModels := false
+	for _, product := range products { if product.ModelURL != "" { hasModels = true; break } }
+	data := HomeData{Settings: catalogData.Settings, Products: products, Categories: categories, Query: query, ActiveCategory: category, HasProducts: len(products) > 0, HasModels: hasModels, ModelViewerURL: s.config.ModelViewerURL}
 	s.render(w, "index.html", data)
 }
 
@@ -177,7 +183,7 @@ func (s *Site) adminLogin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Site) adminLogout(w http.ResponseWriter, r *http.Request) {
 	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
-	s.clearCookie(w, "shop_admin")
+	s.clearCookie(w, r, "shop_admin")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -203,6 +209,7 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	imageURL := strings.TrimSpace(r.FormValue("image_url"))
+	modelURL := strings.TrimSpace(r.FormValue("model_url"))
 	if imageURL != "" {
 		parsed, err := url.ParseRequestURI(imageURL)
 		if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http" && !strings.HasPrefix(imageURL, "/")) {
@@ -227,6 +234,15 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 		if err := os.WriteFile(filepath.Join(uploadDir, fileName), content, 0o640); err != nil { http.Error(w, "Could not save image.", http.StatusInternalServerError); return }
 		imageURL = "/uploads/" + fileName
 	} else if err != http.ErrMissingFile { http.Error(w, "Could not read image upload.", http.StatusBadRequest); return }
+	if modelURL != "" {
+		parsed, err := url.ParseRequestURI(modelURL)
+		path := modelURL
+		if err == nil { path = parsed.Path }
+		if err != nil || (parsed.Scheme != "https" && !strings.HasPrefix(modelURL, "/")) || (!strings.HasSuffix(strings.ToLower(path), ".glb") && !strings.HasSuffix(strings.ToLower(path), ".gltf")) {
+			http.Error(w, "Use a secure HTTPS URL to a GLB or glTF model, or a local model path.", http.StatusBadRequest)
+			return
+		}
+	}
 	id := strings.TrimSpace(r.FormValue("id"))
 	if id == "" {
 		random := make([]byte, 8)
@@ -238,7 +254,7 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	product := catalog.Product{
 		ID: id, Name: name, Category: category, Description: strings.TrimSpace(r.FormValue("description")),
-		ImageURL: imageURL, DesiredPriceCents: int64(price*100 + 0.5),
+		ImageURL: imageURL, ModelURL: modelURL, DesiredPriceCents: int64(price*100 + 0.5),
 		AcceptOffers: r.FormValue("accept_offers") == "on", CreatedAt: time.Now().UTC(),
 	}
 	if err := s.store.UpsertProduct(product); err != nil {
@@ -301,8 +317,8 @@ func (s *Site) setCookie(w http.ResponseWriter, r *http.Request, name, value str
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode, MaxAge: 60 * 24 * 60 * 60})
 }
 
-func (s *Site) clearCookie(w http.ResponseWriter, name string) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+func (s *Site) clearCookie(w http.ResponseWriter, r *http.Request, name string) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode, MaxAge: -1})
 }
 
 func (s *Site) render(w http.ResponseWriter, name string, data any) {

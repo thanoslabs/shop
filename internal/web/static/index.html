@@ -6,7 +6,7 @@
   <title>{{.Settings.Name}}</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-model-viewer-url="{{.ModelViewerURL}}">
   <div class="desktop">
     <header class="topbar window-title"><span class="star">✦</span> {{.Settings.Name}} — my internet clubhouse <a class="cart-link" href="#cart">♡ cart <b id="cart-count">0</b></a></header>
     <main class="layout">
@@ -40,9 +40,10 @@
           {{range .Products}}
           <article class="wish-card window">
             <div class="window-bar"><span>♡ {{.Category}}</span><span class="window-controls">_ □ ×</span></div>
-            <a class="image-wrap" href="{{.ImageURL}}" target="_blank" rel="noreferrer">
-              {{if .ImageURL}}<img src="{{.ImageURL}}" alt="{{.Name}}" loading="lazy">{{else}}<span class="placeholder">✿</span>{{end}}
-            </a>
+            <div class="image-wrap" {{if .ModelURL}}data-model-url="{{.ModelURL}}" data-poster="{{.ImageURL}}"{{end}}>
+              {{if .ImageURL}}<img class="model-poster" src="{{.ImageURL}}" alt="{{.Name}}" loading="lazy">{{else}}<span class="placeholder">✿</span>{{end}}
+              {{if .ModelURL}}<button class="model-button" type="button" data-open-model>view in 3D ✦</button>{{end}}
+            </div>
             <div class="card-body">
               <h2>{{.Name}}</h2>
               {{if .Description}}<p>{{.Description}}</p>{{end}}

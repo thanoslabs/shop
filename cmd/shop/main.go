@@ -39,6 +39,7 @@ func main() {
 		StorePass:   os.Getenv("STORE_PASSWORD"),
 		SessionKey:  []byte(sessionSecret),
 		DataDir:     dataDir,
+		ModelViewerURL: env("MODEL_VIEWER_URL", "https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"),
 	})
 	port := env("PORT", "8080")
 	server := &http.Server{
