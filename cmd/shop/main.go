@@ -1,33 +1,56 @@
 package main
 
 import (
-	"fmt"
+	"crypto/rand"
+	"encoding/base64"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+
+	"github.com/thanoslabs/shop/internal/catalog"
+	"github.com/thanoslabs/shop/internal/web"
 )
 
 func main() {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = fmt.Fprint(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wishlist clubhouse</title><body style="font:16px system-ui;background:#dcecff;color:#24345d;padding:4rem"><main style="max-width:48rem;margin:auto;background:#fffdf5;border:2px solid #637fc5;border-radius:12px;padding:2rem"><p>My little internet clubhouse</p><h1>Wishlist store</h1><p>The self-hosted shop is starting up. Add your catalog and settings to get going.</p></main></body></html>`)
-	})
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-	addr := ":" + port
-	log.Printf("shop listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
+	dataDir := env("DATA_DIR", "./data")
+	if err := os.MkdirAll(dataDir, 0o750); err != nil {
 		log.Fatal(err)
 	}
+	store, err := catalog.Open(filepath.Join(dataDir, "catalog.json"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	sessionSecret := os.Getenv("SESSION_SECRET")
+	if sessionSecret == "" {
+		random := make([]byte, 32)
+		if _, err := rand.Read(random); err != nil {
+			log.Fatal(err)
+		}
+		sessionSecret = base64.RawURLEncoding.EncodeToString(random)
+		log.Print("SESSION_SECRET not set; sessions will reset when the process restarts")
+	}
+	handler := web.New(store, web.Config{
+		StoreName:   env("STORE_NAME", "My Wishlist"),
+		Tagline:     env("STORE_TAGLINE", "My little internet clubhouse"),
+		Currency:    env("CURRENCY", "USD"),
+		AdminPass:   os.Getenv("ADMIN_PASSWORD"),
+		SessionKey:  []byte(sessionSecret),
+		DataDir:     dataDir,
+	})
+	port := env("PORT", "8080")
+	server := &http.Server{
+		Addr:              ":" + port,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	log.Printf("shop listening on :%s", port)
+	log.Fatal(server.ListenAndServe())
+}
+
+func env(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
 }

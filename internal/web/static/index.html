@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Settings.Name}}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="desktop">
+    <header class="topbar window-title"><span class="star">✦</span> {{.Settings.Name}} — my internet clubhouse <a class="cart-link" href="#cart">♡ cart <b id="cart-count">0</b></a></header>
+    <main class="layout">
+      <aside class="window sidebar">
+        <div class="window-bar"><span>✦ my wishlist</span><span class="window-controls">_ □ ×</span></div>
+        <nav aria-label="Categories">
+          <a class="category-link {{if not .ActiveCategory}}selected{{end}}" href="/">⌂ all wishes</a>
+          {{range .Categories}}<a class="category-link {{if eq . $.ActiveCategory}}selected{{end}}" href="/?category={{urlquery .}}">♡ {{.}}</a>{{end}}
+        </nav>
+        <div class="side-doodle" aria-hidden="true">✿ ☁ ✿</div>
+        <a class="admin-link" href="/admin">owner sign in</a>
+      </aside>
+      <section class="content">
+        <div class="welcome">
+          <div>
+            <p class="eyebrow">a little corner of the internet</p>
+            <h1>hi, welcome to my wishlist <span>♡</span></h1>
+            <p class="tagline">{{.Settings.Tagline}}</p>
+          </div>
+          <div class="mascot" aria-hidden="true">☁<br><span>◡</span></div>
+        </div>
+        {{if .Settings.Banner}}<div class="notice-window">✦ {{.Settings.Banner}} ✦</div>{{end}}
+        <form class="searchbar" method="get" action="/">
+          {{if .ActiveCategory}}<input type="hidden" name="category" value="{{.ActiveCategory}}">{{end}}
+          <label class="sr-only" for="q">Search by name</label>
+          <input id="q" type="search" name="q" value="{{.Query}}" placeholder="search my wishes…">
+          <button type="submit">look around</button>
+        </form>
+        {{if .HasProducts}}
+        <div class="featured-grid">
+          {{range .Products}}
+          <article class="wish-card window">
+            <div class="window-bar"><span>♡ {{.Category}}</span><span class="window-controls">_ □ ×</span></div>
+            <a class="image-wrap" href="{{.ImageURL}}" target="_blank" rel="noreferrer">
+              {{if .ImageURL}}<img src="{{.ImageURL}}" alt="{{.Name}}" loading="lazy">{{else}}<span class="placeholder">✿</span>{{end}}
+            </a>
+            <div class="card-body">
+              <h2>{{.Name}}</h2>
+              {{if .Description}}<p>{{.Description}}</p>{{end}}
+              <div class="card-bottom"><span class="desired">desired: <b>{{price .DesiredPriceCents $.Settings.Currency}}</b></span>
+                {{if .AcceptOffers}}<button class="offer-button" data-add-to-cart data-id="{{.ID}}" data-name="{{.Name}}" data-price="{{.DesiredPriceCents}}">add a wish ♡</button>{{end}}
+              </div>
+            </div>
+          </article>
+          {{end}}
+        </div>
+        {{else}}
+        <div class="empty-window window"><div class="window-bar">✦ no wishes here yet</div><p>{{if .Query}}No wishes match that search. Try another name.{{else}}The wishlist is taking shape. Check back soon!{{end}}</p></div>
+        {{end}}
+        <section id="cart" class="window cart-window">
+          <div class="window-bar"><span>♡ cart</span><span class="window-controls">_ □ ×</span></div>
+          <p>Your cart will appear here as you collect wishes.</p>
+        </section>
+        <footer>made with daydreams <span>✦</span></footer>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
