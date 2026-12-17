@@ -7,13 +7,13 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"log"
-	"io"
-	"os"
-	"path/filepath"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,25 +26,27 @@ import (
 var staticFiles embed.FS
 
 type Config struct {
-	StoreName  string
-	Tagline    string
-	Currency   string
-	AdminPass  string
-	StorePass  string
-	SessionKey []byte
-	DataDir    string
+	StoreName      string
+	Tagline        string
+	Currency       string
+	AdminPass      string
+	StorePass      string
+	SessionKey     []byte
+	DataDir        string
 	ModelViewerURL string
 }
 
 type Site struct {
-	store    *catalog.Store
-	config   Config
+	store     *catalog.Store
+	config    Config
 	templates *template.Template
 }
 
 func New(store *catalog.Store, config Config) http.Handler {
 	config.Currency = strings.ToUpper(config.Currency)
-	if !validCurrency(config.Currency) { config.Currency = "USD" }
+	if !validCurrency(config.Currency) {
+		config.Currency = "USD"
+	}
 	funcs := template.FuncMap{"price": price, "priceInput": func(cents int64) string { return fmt.Sprintf("%.2f", float64(cents)/100) }}
 	tmpl := template.Must(template.New("").Funcs(funcs).ParseFS(staticFiles, "static/*.html"))
 	s := &Site{store: store, config: config, templates: tmpl}
@@ -125,18 +127,23 @@ func (s *Site) home(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Strings(categories)
 	hasModels := false
-	for _, product := range products { if product.ModelURL != "" { hasModels = true; break } }
+	for _, product := range products {
+		if product.ModelURL != "" {
+			hasModels = true
+			break
+		}
+	}
 	data := HomeData{Settings: catalogData.Settings, Products: products, Categories: categories, Query: query, ActiveCategory: category, HasProducts: len(products) > 0, HasModels: hasModels, ModelViewerURL: s.config.ModelViewerURL}
 	s.render(w, "index.html", data)
 }
 
 type AdminData struct {
-	Settings  catalog.Settings
-	Products  []catalog.Product
-	Edit      catalog.Product
-	Editing   bool
-	Error     string
-	Currency  string
+	Settings catalog.Settings
+	Products []catalog.Product
+	Edit     catalog.Product
+	Editing  bool
+	Error    string
+	Currency string
 }
 
 func (s *Site) admin(w http.ResponseWriter, r *http.Request) {
@@ -145,16 +152,24 @@ func (s *Site) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	snapshot := s.store.Snapshot()
-	if snapshot.Settings.Name == "" { snapshot.Settings.Name = s.config.StoreName }
-	if snapshot.Settings.Tagline == "" { snapshot.Settings.Tagline = s.config.Tagline }
-	if snapshot.Settings.Currency == "" { snapshot.Settings.Currency = s.config.Currency }
+	if snapshot.Settings.Name == "" {
+		snapshot.Settings.Name = s.config.StoreName
+	}
+	if snapshot.Settings.Tagline == "" {
+		snapshot.Settings.Tagline = s.config.Tagline
+	}
+	if snapshot.Settings.Currency == "" {
+		snapshot.Settings.Currency = s.config.Currency
+	}
 	data := AdminData{Settings: snapshot.Settings, Products: snapshot.Products, Currency: s.config.Currency}
 	if id := r.URL.Query().Get("edit"); id != "" {
 		if product, ok := s.store.Product(id); ok {
 			data.Edit, data.Editing = product, true
 		}
 	}
-	if !data.Editing { data.Edit.AcceptOffers = true }
+	if !data.Editing {
+		data.Edit.AcceptOffers = true
+	}
 	s.render(w, "admin.html", data)
 }
 
@@ -163,8 +178,14 @@ func (s *Site) adminLoginPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) adminLogin(w http.ResponseWriter, r *http.Request) {
-	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
-	if !allowAuth(r) { http.Error(w, "Too many attempts. Wait a minute and try again.", http.StatusTooManyRequests); return }
+	if !sameOrigin(r) {
+		http.Error(w, "Origin check failed.", http.StatusForbidden)
+		return
+	}
+	if !allowAuth(r) {
+		http.Error(w, "Too many attempts. Wait a minute and try again.", http.StatusTooManyRequests)
+		return
+	}
 	if s.config.AdminPass == "" {
 		http.Error(w, "Admin access is disabled until ADMIN_PASSWORD is configured.", http.StatusServiceUnavailable)
 		return
@@ -183,13 +204,19 @@ func (s *Site) adminLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) adminLogout(w http.ResponseWriter, r *http.Request) {
-	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
+	if !sameOrigin(r) {
+		http.Error(w, "Origin check failed.", http.StatusForbidden)
+		return
+	}
 	s.clearCookie(w, r, "shop_admin")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
-	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
+	if !sameOrigin(r) {
+		http.Error(w, "Origin check failed.", http.StatusForbidden)
+		return
+	}
 	if !s.adminAuthorized(r) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -220,25 +247,48 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	if file, header, err := r.FormFile("image_file"); err == nil {
 		defer file.Close()
-		if header.Size > 5<<20 { http.Error(w, "Image must be 5 MB or smaller.", http.StatusBadRequest); return }
+		if header.Size > 5<<20 {
+			http.Error(w, "Image must be 5 MB or smaller.", http.StatusBadRequest)
+			return
+		}
 		content, readErr := io.ReadAll(io.LimitReader(file, (5<<20)+1))
-		if readErr != nil || len(content) > 5<<20 { http.Error(w, "Could not read image.", http.StatusBadRequest); return }
+		if readErr != nil || len(content) > 5<<20 {
+			http.Error(w, "Could not read image.", http.StatusBadRequest)
+			return
+		}
 		imageType := http.DetectContentType(content)
 		extensions := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 		extension, ok := extensions[imageType]
-		if !ok { http.Error(w, "Upload a JPEG, PNG, WebP, or GIF image.", http.StatusBadRequest); return }
+		if !ok {
+			http.Error(w, "Upload a JPEG, PNG, WebP, or GIF image.", http.StatusBadRequest)
+			return
+		}
 		idBytes := make([]byte, 12)
-		if _, err := rand.Read(idBytes); err != nil { http.Error(w, "Could not save image.", http.StatusInternalServerError); return }
+		if _, err := rand.Read(idBytes); err != nil {
+			http.Error(w, "Could not save image.", http.StatusInternalServerError)
+			return
+		}
 		fileName := hex.EncodeToString(idBytes) + extension
 		uploadDir := filepath.Join(s.config.DataDir, "uploads")
-		if err := os.MkdirAll(uploadDir, 0o750); err != nil { http.Error(w, "Could not save image.", http.StatusInternalServerError); return }
-		if err := os.WriteFile(filepath.Join(uploadDir, fileName), content, 0o640); err != nil { http.Error(w, "Could not save image.", http.StatusInternalServerError); return }
+		if err := os.MkdirAll(uploadDir, 0o750); err != nil {
+			http.Error(w, "Could not save image.", http.StatusInternalServerError)
+			return
+		}
+		if err := os.WriteFile(filepath.Join(uploadDir, fileName), content, 0o640); err != nil {
+			http.Error(w, "Could not save image.", http.StatusInternalServerError)
+			return
+		}
 		imageURL = "/uploads/" + fileName
-	} else if err != http.ErrMissingFile { http.Error(w, "Could not read image upload.", http.StatusBadRequest); return }
+	} else if err != http.ErrMissingFile {
+		http.Error(w, "Could not read image upload.", http.StatusBadRequest)
+		return
+	}
 	if modelURL != "" {
 		parsed, err := url.ParseRequestURI(modelURL)
 		path := modelURL
-		if err == nil { path = parsed.Path }
+		if err == nil {
+			path = parsed.Path
+		}
 		if err != nil || (parsed.Scheme != "https" && !strings.HasPrefix(modelURL, "/")) || (!strings.HasSuffix(strings.ToLower(path), ".glb") && !strings.HasSuffix(strings.ToLower(path), ".gltf")) {
 			http.Error(w, "Use a secure HTTPS URL to a GLB or glTF model, or a local model path.", http.StatusBadRequest)
 			return
@@ -266,7 +316,10 @@ func (s *Site) saveProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) deleteProduct(w http.ResponseWriter, r *http.Request) {
-	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
+	if !sameOrigin(r) {
+		http.Error(w, "Origin check failed.", http.StatusForbidden)
+		return
+	}
 	if !s.adminAuthorized(r) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -283,7 +336,10 @@ func (s *Site) deleteProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Site) saveSettings(w http.ResponseWriter, r *http.Request) {
-	if !sameOrigin(r) { http.Error(w, "Origin check failed.", http.StatusForbidden); return }
+	if !sameOrigin(r) {
+		http.Error(w, "Origin check failed.", http.StatusForbidden)
+		return
+	}
 	if !s.adminAuthorized(r) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -299,8 +355,13 @@ func (s *Site) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if settings.Name == "" {
 		settings.Name = s.config.StoreName
 	}
-	if settings.Currency == "" { settings.Currency = s.config.Currency }
-	if !validCurrency(settings.Currency) { http.Error(w, "Currency must be a three-letter code such as USD.", http.StatusBadRequest); return }
+	if settings.Currency == "" {
+		settings.Currency = s.config.Currency
+	}
+	if !validCurrency(settings.Currency) {
+		http.Error(w, "Currency must be a three-letter code such as USD.", http.StatusBadRequest)
+		return
+	}
 	if err := s.store.UpdateSettings(settings); err != nil {
 		http.Error(w, "Could not save settings.", http.StatusInternalServerError)
 		return
@@ -340,8 +401,14 @@ func securityHeaders(next http.Handler) http.Handler {
 }
 
 func validCurrency(value string) bool {
-	if len(value) != 3 { return false }
-	for _, char := range value { if char < 65 || char > 90 { return false } }
+	if len(value) != 3 {
+		return false
+	}
+	for _, char := range value {
+		if char < 65 || char > 90 {
+			return false
+		}
+	}
 	return true
 }
 

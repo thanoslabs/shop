@@ -89,4 +89,3 @@ func sendEmail(host, owner, message string) error {
 	body := "From: " + fromAddress.String() + "\r\nTo: " + owner + "\r\nSubject: New wishlist offer\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" + message
 	return smtp.SendMail(addr, auth, fromAddress.Address, []string{owner}, []byte(body))
 }
-

@@ -32,13 +32,13 @@ func main() {
 		log.Print("SESSION_SECRET not set; sessions will reset when the process restarts")
 	}
 	handler := web.New(store, web.Config{
-		StoreName:   env("STORE_NAME", "My Wishlist"),
-		Tagline:     env("STORE_TAGLINE", "My little internet clubhouse"),
-		Currency:    env("CURRENCY", "USD"),
-		AdminPass:   os.Getenv("ADMIN_PASSWORD"),
-		StorePass:   os.Getenv("STORE_PASSWORD"),
-		SessionKey:  []byte(sessionSecret),
-		DataDir:     dataDir,
+		StoreName:      env("STORE_NAME", "My Wishlist"),
+		Tagline:        env("STORE_TAGLINE", "My little internet clubhouse"),
+		Currency:       env("CURRENCY", "USD"),
+		AdminPass:      os.Getenv("ADMIN_PASSWORD"),
+		StorePass:      os.Getenv("STORE_PASSWORD"),
+		SessionKey:     []byte(sessionSecret),
+		DataDir:        dataDir,
 		ModelViewerURL: env("MODEL_VIEWER_URL", "https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"),
 	})
 	port := env("PORT", "8080")
