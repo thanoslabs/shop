@@ -54,6 +54,7 @@ jobs:
         run: docker build --tag wishlist-shop:ci .
 
   publish:
+    needs: validate
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
