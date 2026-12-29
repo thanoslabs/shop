@@ -58,7 +58,7 @@ func New(store *catalog.Store, config Config) http.Handler {
 		_, _ = w.Write([]byte("ok"))
 	})
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticSubtree()))))
-	mux.HandleFunc("GET /", s.home)
+	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /admin", s.admin)
 	mux.HandleFunc("GET /admin/login", s.adminLoginPage)
 	mux.HandleFunc("POST /admin/login", s.adminLogin)
